@@ -230,6 +230,9 @@ func (c *Compiler) flasks(cfg Object) string {
 	for _, name := range []string{"Quicksilver", "Bismuth", "Stibnite", "Amethyst", "Ruby", "Sapphire", "Topaz", "Silver", "Aquamarine", "Granite", "Jade", "Quartz", "Diamond", "Gold", "Corundum", "Iron"} {
 		if contains(Strings(cfg["utilityFlasks"]), name) {
 			for _, r := range c.template(Text(Obj(c.templates["utilityFlasks"])[name])) {
+				if !c.legacyEquipmentSelections {
+					r.set("Rarity", "== Normal")
+				}
 				rules = append(rules, c.rarityTextRules(r, "Normal", "Magic")...)
 			}
 		}
@@ -237,11 +240,11 @@ func (c *Compiler) flasks(cfg Object) string {
 	if !c.legacyEquipmentSelections {
 		for _, name := range []string{"Sulphur", "Basalt"} {
 			if contains(Strings(cfg["utilityFlasks"]), name) {
-				r := c.tts(newRule().quoted("Class", true, "Utility Flasks").quoted("BaseType", true, name+" Flask").icon("Green", "Raindrop", 2).style(Obj(c.Styles["utilityFlask"])), strings.ToLower(name)+"_flask")
+				r := c.tts(newRule().quoted("Class", true, "Utility Flasks").quoted("BaseType", true, name+" Flask").set("Rarity", "== Normal").icon("Green", "Raindrop", 2).style(Obj(c.Styles["utilityFlask"])), strings.ToLower(name)+"_flask")
 				rules = append(rules, c.rarityTextRules(r, "Normal", "Magic")...)
 			}
 		}
-		last = newRule().quoted("Class", true, "Utility Flasks").hide()
+		last = newRule().quoted("Class", true, "Utility Flasks").set("Rarity", "<= Magic").hide()
 	}
 	return heading("Flasks", append(rules, last)...)
 }

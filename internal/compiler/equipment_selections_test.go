@@ -16,7 +16,7 @@ func TestUtilityFlaskSelectionShowsWithTTSAndHidesTheRest(t *testing.T) {
 			if !strings.Contains(out, `BaseType == "`+name+` Flask"`) || !strings.Contains(out, `CustomAlertSound "test-sounds/`+strings.ToLower(name)+`_flask.mp3" 300`) {
 				t.Fatal("selected flask missing exact match or TTS", out)
 			}
-			if !strings.HasSuffix(out, "Hide\nClass == \"Utility Flasks\"") {
+			if !strings.HasSuffix(out, "Hide\nClass == \"Utility Flasks\"\nRarity <= Magic") {
 				t.Fatal("unselected utility flasks must be hidden", out)
 			}
 			if !strings.Contains(out, `Class == "Life Flasks"`) || !strings.Contains(out, `Class == "Mana Flasks"`) {
@@ -25,7 +25,7 @@ func TestUtilityFlaskSelectionShowsWithTTSAndHidesTheRest(t *testing.T) {
 		})
 	}
 	out := c.flasks(Object{"utilityFlasks": []any{}})
-	if strings.Contains(out, `Class "Utility Flasks"`) || !strings.HasSuffix(out, "Hide\nClass == \"Utility Flasks\"") {
+	if strings.Contains(out, `Class "Utility Flasks"`) || !strings.HasSuffix(out, "Hide\nClass == \"Utility Flasks\"\nRarity <= Magic") {
 		t.Fatal("empty selection must hide every utility flask")
 	}
 }
