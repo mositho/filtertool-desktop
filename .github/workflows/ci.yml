@@ -51,8 +51,33 @@ jobs:
         with:
           fail-on-severity: moderate
           comment-summary-in-pr: never
-  checks:
+  shared:
     needs: changes
+    if: needs.changes.outputs.version-only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: npm ci --ignore-scripts
+      - run: npm run check:shared
+      - run: npm run frontend:build
+      - run: npm audit --audit-level=high
+      - name: Check generated base data
+        run: |
+          npm run generate-data
+          git diff --exit-code -- internal/data/reference.json internal/data/weapons.json
+  checks:
+    needs: [changes, shared]
     if: needs.changes.outputs.version-only != 'true'
     strategy:
       fail-fast: false
@@ -94,25 +119,12 @@ jobs:
       - name: Build Windows executable
         if: runner.os == 'Windows'
         run: npm run build
-      # Shared checks run once, while Go tests and native builds cover both OSes.
       # Build first on Windows: Go tests embed the frontend assets there.
-      - name: Shared checks and Linux Go tests
-        if: runner.os == 'Linux'
-        run: npm run check
-      - name: Windows Go tests
-        if: runner.os == 'Windows'
+      - name: Platform Go tests
         run: go test ./...
       - run: go vet ./...
       - name: Check Go vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-      - run: npm audit --audit-level=high
-        if: runner.os == 'Linux'
-      - name: Check generated base data
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          npm run generate-data
-          git diff --exit-code -- internal/data/reference.json internal/data/weapons.json
       - name: Build Linux AppImage
         if: runner.os == 'Linux'
         run: npm run package:appimage
