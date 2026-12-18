@@ -366,7 +366,7 @@ func (c *Compiler) scrolls(cfg Object) string {
 	return heading("Scrolls", rules...)
 }
 
-func (c *Compiler) leagueMechanic(cfg Object) string {
+func (c *Compiler) leagueMechanic(cfg Object, fated bool) string {
 	cfg = mergeCurrencySettings(Obj(c.Defaults["leagueMechanic"]), cfg)
 	sharedSound := Obj(cfg["sound"])
 	if inheritsSound(sharedSound) {
@@ -374,6 +374,9 @@ func (c *Compiler) leagueMechanic(cfg Object) string {
 	}
 	rules := []*rule{}
 	for _, def := range leagueRules {
+		if def.Fated != fated {
+			continue
+		}
 		style := cfg["style"]
 		if def.Fated {
 			style = Object{"preset": "fated"}
@@ -417,6 +420,9 @@ func (c *Compiler) leagueMechanic(cfg Object) string {
 		if len(hidden) > 0 {
 			rules = append(rules, base(hidden).hide())
 		}
+	}
+	if fated {
+		return heading("Fated Items", rules...)
 	}
 	return heading("League Mechanic", rules...)
 }

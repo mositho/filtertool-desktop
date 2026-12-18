@@ -291,6 +291,9 @@ func TestLeagueEmptySelectionOverridesSharedDefaults(t *testing.T) {
 func TestCurrencyChangesLeaveOtherSectionsUnchanged(t *testing.T) {
 	modern := compileCurrencyTest(t, Object{})
 	c := New(nil, nil, "")
+	// Fated equipment now deliberately sits below specialized equipment, not
+	// alongside league currency. The remaining non-currency output is unchanged.
+	modern = strings.Replace(modern, c.leagueMechanic(Object{}, true)+"\n\n", "", 1)
 	c.legacyCurrency = true
 	legacy, err := c.Compile(Object{"buildProfile": Object{}, "buildSpecificOptions": Object{}})
 	if err != nil {
