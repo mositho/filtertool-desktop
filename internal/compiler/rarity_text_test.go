@@ -66,7 +66,7 @@ func TestFatedItemsUseIndependentStyle(t *testing.T) {
 			"rules": Object{"fated": Object{"style": custom, "icon": Object{"iconColor": "Green", "iconShape": "Circle"}}},
 		}
 		seen := 0
-		for _, block := range strings.Split(c.leagueMechanic(cfg), "\n\n") {
+		for _, block := range strings.Split(c.leagueMechanic(cfg, true), "\n\n") {
 			if !strings.Contains(block, "Fated True") {
 				continue
 			}
@@ -84,7 +84,7 @@ func TestFatedItemsUseIndependentStyle(t *testing.T) {
 			t.Fatal("expected one Fated rule", seen)
 		}
 	}
-	out := c.leagueMechanic(Object{"rules": Object{"fated": Object{"visibility": "Hide"}}})
+	out := c.leagueMechanic(Object{"rules": Object{"fated": Object{"visibility": "Hide"}}}, true)
 	if strings.Count(out, "Fated True") != 1 || !strings.Contains(out, "Hide\nFated True") {
 		t.Fatal("hidden Fated items must retain a single unrestricted Hide rule", out)
 	}
@@ -102,7 +102,7 @@ func TestLeagueMechanicUsesIndependentTextColor(t *testing.T) {
 		if len(cfg) > 0 {
 			want = "SetTextColor 68 85 102"
 		}
-		output := c.leagueMechanic(cfg)
+		output := c.leagueMechanic(cfg, false)
 		shown := 0
 		for _, block := range strings.Split(output, "\n\n") {
 			if !strings.HasPrefix(block, "Show\n") || strings.Contains(block, "Fated True") {

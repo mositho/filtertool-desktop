@@ -59,9 +59,9 @@ func TestTieredEquipmentDefaultsOverridesAndPriority(t *testing.T) {
 
 func TestCovensConditionsAndSoundInheritance(t *testing.T) {
 	c := New(nil, nil, "")
-	out := c.leagueMechanic(Object{})
-	for _, block := range strings.Split(out, "\n\n")[1:] {
-		if !strings.Contains(block, "PlayAlertSound 2 240") || strings.Contains(block, "CustomAlertSound") {
+	out := c.leagueMechanic(Object{}, false) + "\n\n" + c.leagueMechanic(Object{}, true)
+	for _, block := range strings.Split(out, "\n\n") {
+		if strings.HasPrefix(block, "Show\n") && (!strings.Contains(block, "PlayAlertSound 2 240") || strings.Contains(block, "CustomAlertSound")) {
 			t.Fatal("league default sound missing", block)
 		}
 	}
@@ -70,21 +70,23 @@ func TestCovensConditionsAndSoundInheritance(t *testing.T) {
 	}
 	// The existing sound selector's Default option is an enabled-only record,
 	// not an instruction to go silent or retain a previous custom source.
-	defaulted := c.leagueMechanic(Object{"sound": Object{"enabled": true}})
-	if !strings.Contains(defaulted, "PlayAlertSound 2 240") {
-		t.Fatal("default league sound choice went silent")
+	for _, fated := range []bool{false, true} {
+		defaulted := c.leagueMechanic(Object{"sound": Object{"enabled": true}}, fated)
+		if !strings.Contains(defaulted, "PlayAlertSound 2 240") {
+			t.Fatal("default league sound choice went silent")
+		}
+		silent := c.leagueMechanic(Object{"sound": Object{"enabled": false}}, fated)
+		if strings.Contains(silent, "AlertSound") {
+			t.Fatal("explicit None did not silence the league")
+		}
 	}
-	silent := c.leagueMechanic(Object{"sound": Object{"enabled": false}})
-	if strings.Contains(silent, "AlertSound") {
-		t.Fatal("explicit None did not silence the league")
-	}
-	out = c.leagueMechanic(Object{"sound": Object{"tts": "custom"}, "rules": Object{"fated": Object{"sound": Object{"soundId": float64(8)}}}})
+	out = c.leagueMechanic(Object{"sound": Object{"tts": "custom"}, "rules": Object{"fated": Object{"sound": Object{"soundId": float64(8)}}}}, true)
 	for _, block := range strings.Split(out, "\n\n") {
 		if strings.Contains(block, "Fated True") && (!strings.Contains(block, "PlayAlertSound 8 240") || strings.Contains(block, "CustomAlertSound")) {
 			t.Fatal("per-rule sound must replace the shared source atomically", block)
 		}
 	}
-	out = c.leagueMechanic(Object{"rules": Object{"fated": Object{"visibility": "Hide"}}})
+	out = c.leagueMechanic(Object{"rules": Object{"fated": Object{"visibility": "Hide"}}}, true)
 	if !strings.Contains(out, "Hide\nFated True") {
 		t.Fatal("Fated visibility override ignored")
 	}
@@ -95,5 +97,79 @@ func TestCovensConditionsAndSoundInheritance(t *testing.T) {
 	chance = currencyBlocks(compileCurrencyTest(t, Object{"currency": Object{"items": Object{"Orb of Chance": Object{"sound": Object{"tts": "custom"}}}}}), "Orb of Chance")[0]
 	if !strings.Contains(chance, "custom.mp3") {
 		t.Fatal("deliberate item sound override lost")
+	}
+}
+
+func TestFatedPriorityBelowSpecializedEquipmentAndAboveGenericRarities(t *testing.T) {
+	c := New(nil, nil, "")
+	for _, visibility := range []string{"Show", "Hide"} {
+		t.Run(visibility, func(t *testing.T) {
+			phase := Object{
+				"baseTypes":    []any{"Rusted Hatchet"},
+				"minAreaLevel": float64(20), "maxAreaLevel": float64(30),
+			}
+			out, err := c.Compile(Object{
+				"buildProfile": Object{"weaponPhases": []any{phase}},
+				"buildSpecificOptions": Object{
+					"highlightedEquipment": Object{"highlights": []any{Object{"baseTypes": []any{"Stone Axe"}}}},
+					"leagueMechanic":       Object{"rules": Object{"fated": Object{"visibility": visibility}}},
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fatedAt := strings.Index(out, visibility+"\nFated True")
+			if fatedAt < 0 || strings.Count(out, "Fated True") != 1 {
+				t.Fatal("expected exactly one Fated rule with the requested visibility")
+			}
+			for _, section := range []string{
+				"### Links", "### Highlighted Equipment", "### Weapon Phases",
+				"### Six Sockets", "### Jewellery", "### Early", "### Chromatic Items", "### Uniques",
+			} {
+				at := strings.Index(out, section)
+				if at < 0 || at >= fatedAt {
+					t.Fatal("specialized equipment must take priority over Fated items", section)
+				}
+			}
+			for _, match := range []string{
+				"UnidentifiedItemTier == 2", "### Rare Items", "### Magic Items", "### Normal Items",
+			} {
+				at := strings.Index(out, match)
+				if at <= fatedAt {
+					t.Fatal("Fated items must take priority over generic rarity and tier rules", match)
+				}
+			}
+			phases := strings.SplitN(out[strings.Index(out, "### Weapon Phases"):], "\n\n### ", 2)[0]
+			for _, rarity := range []string{"Normal", "Magic", "Rare"} {
+				found := false
+				for _, block := range strings.Split(phases, "\n\n") {
+					if !strings.Contains(block, "Rarity == "+rarity) {
+						continue
+					}
+					found = true
+					// Matching bases remain shown inside the phase, including Fated
+					// items. Outside its bounds they fall through to the Fated rule.
+					for _, condition := range []string{
+						"Show\n", `"Rusted Hatchet"`, "AreaLevel >= 20", "AreaLevel <= 30",
+					} {
+						if !strings.Contains(block, condition) {
+							t.Fatal("phase selection or bounds lost", block)
+						}
+					}
+					if strings.Contains(block, "Fated ") {
+						t.Fatal("phase must match both ordinary and Fated equipment", block)
+					}
+				}
+				if !found {
+					t.Fatal("phase missing rarity", rarity)
+				}
+			}
+			fated := strings.SplitN(out[fatedAt:], "\n\n", 2)[0]
+			for _, condition := range []string{"BaseType ", "Class ", "Rarity ", "AreaLevel ", "UnidentifiedItemTier "} {
+				if strings.Contains(fated, condition) {
+					t.Fatal("Fated fallback acquired an equipment restriction", fated)
+				}
+			}
+		})
 	}
 }
