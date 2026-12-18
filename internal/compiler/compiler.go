@@ -138,10 +138,15 @@ func (c *Compiler) Compile(config Object) (string, error) {
 	}
 	p := Obj(config["buildProfile"])
 	o := Obj(config["buildSpecificOptions"])
-	sections := []string{c.fixed("currency"), c.fixed("scrolls"), c.gems(Obj(o["gemCallouts"])), c.links(p, o), c.highlights(Obj(o["highlightedEquipment"])), c.phases(List(p["weaponPhases"])), c.fixed("sixSockets"), c.jewellery(c.section(o, "jewellery")), c.early(p, c.section(o, "early")), c.earlySockets(c.section(o, "early")), c.flasks(c.section(o, "flasks")), c.tinctures(c.section(o, "tinctures")), c.fixed("chromaticItems"), c.fixed("uniques"), c.equipment("Rare", c.section(o, "rareItems")), c.equipment("Magic", c.section(o, "magicItems")), c.whetstone(p), c.normal(c.section(o, "normalItems")), c.fixed("questItems"), c.fixed("divinationCards"), c.fixed("misc"), c.fixed("twilightStrand"), c.fixed("hideEquipment"), c.fixed("showUnknownItems")}
+	// Fated equipment must not intercept specialized selections, even when hidden.
+	fated := ""
+	if !c.legacyCurrency {
+		fated = c.leagueMechanic(Obj(o["leagueMechanic"]), true)
+	}
+	sections := []string{c.fixed("currency"), c.fixed("scrolls"), c.gems(Obj(o["gemCallouts"])), c.links(p, o), c.highlights(Obj(o["highlightedEquipment"])), c.phases(List(p["weaponPhases"])), c.fixed("sixSockets"), c.jewellery(c.section(o, "jewellery")), c.early(p, c.section(o, "early")), c.earlySockets(c.section(o, "early")), c.flasks(c.section(o, "flasks")), c.tinctures(c.section(o, "tinctures")), c.fixed("chromaticItems"), c.fixed("uniques"), fated, c.equipment("Rare", c.section(o, "rareItems")), c.equipment("Magic", c.section(o, "magicItems")), c.whetstone(p), c.normal(c.section(o, "normalItems")), c.fixed("questItems"), c.fixed("divinationCards"), c.fixed("misc"), c.fixed("twilightStrand"), c.fixed("hideEquipment"), c.fixed("showUnknownItems")}
 	if !c.legacyCurrency {
 		currency := mergeCurrencySettings(Obj(c.Defaults["currency"]), Obj(o["currency"]))
-		sections[0] = c.leagueMechanic(Obj(o["leagueMechanic"])) + "\n\n" + c.currency(currency)
+		sections[0] = c.leagueMechanic(Obj(o["leagueMechanic"]), false) + "\n\n" + c.currency(currency)
 		sections[1] = c.scrolls(Obj(currency["scrolls"]))
 	}
 	result := []string{}
